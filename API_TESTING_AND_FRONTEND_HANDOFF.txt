@@ -1,0 +1,345 @@
+================================================================================
+  DEVICE TOKEN & TEST NOTIFICATION API — TESTING GUIDE & FRONTEND HANDOFF
+================================================================================
+
+Base URL:  http://192.168.1.15:3001
+All endpoints below are under:  /api/appointments
+
+--------------------------------------------------------------------------------
+1. AUTHENTICATION (REQUIRED FOR ALL APIS)
+--------------------------------------------------------------------------------
+
+The Node backend accepts the SAME JWT token you use for your app (e.g. from Django
+login). Send it in the header on every request:
+
+  Header name:   Authorization
+  Header value:  Bearer <your-jwt-token>
+
+How to get the token (frontend):
+  - Use the same token you already have after user login (e.g. from Django REST
+    auth, or your auth API). Do NOT use a Firebase ID token for this backend.
+  - Flutter example: use the token you store after login and send to Django:
+      headers['Authorization'] = 'Bearer ${yourStoredJwtToken}';
+  - Send that exact same token to the Node backend for device-token and
+    send-notification endpoints.
+
+Token requirements:
+  - Signed with the same secret as configured in Node (JWT_SECRET or SECRET_KEY).
+  - Payload must contain one of: user_id, sub, or uid (used to identify the user).
+
+If the token is missing or invalid, the API returns 401.
+
+--------------------------------------------------------------------------------
+1b. RESPONSE SHAPES (WHAT THE FRONTEND WILL RECEIVE)
+--------------------------------------------------------------------------------
+
+All success responses are JSON. Error responses are JSON with an "error" field
+(and sometimes "detail"). Use response status code and body to handle success/errors.
+
+--------------------------------------------------------------------------------
+2. REGISTER / UPDATE DEVICE TOKEN (FCM)
+--------------------------------------------------------------------------------
+
+  POST  /api/appointments/device-token
+
+  Headers:
+    Authorization: Bearer <your-jwt-token>
+    Content-Type: application/json
+
+  Body (JSON):
+    device_token   (required)  string   FCM device token from the client
+    device_id      (optional)  string   Unique device identifier (for upsert)
+    platform       (optional)  string   "android" | "ios" | "web" | "unknown"
+    account_role   (optional)  string   "patient" | "hakeem" | "unknown"
+
+  Example body:
+    {
+      "device_token": "fcm_token_from_firebase_messaging",
+      "device_id": "unique-device-uuid",
+      "platform": "android",
+      "account_role": "patient"
+    }
+
+  Success: 200 OK
+  Response body (JSON) — single object:
+    {
+      "id": 1,
+      "device_token": "fcm_token_string",
+      "device_id": "unique-device-uuid",
+      "platform": "android",
+      "account_role": "patient",
+      "user_type": "patient",
+      "is_active": true,
+      "last_seen": "2025-02-19T12:00:00.000Z",
+      "created_at": "2025-02-19T12:00:00.000Z",
+      "updated_at": "2025-02-19T12:00:00.000Z"
+    }
+
+  Error 400 (device_token missing):
+    { "error": "device_token is required." }
+
+  Error 401 (missing/invalid/expired JWT):
+    { "error": "Missing or invalid Authorization header. Use: Bearer <your-jwt-token>" }
+    { "error": "Invalid token.", "detail": "..." }
+    { "error": "Token expired.", "detail": "..." }
+
+  Frontend: After login, get the FCM token (e.g. Firebase Messaging getToken()),
+            then call this endpoint with your app JWT in the Authorization header.
+
+--------------------------------------------------------------------------------
+3. LIST MY DEVICE TOKENS
+--------------------------------------------------------------------------------
+
+  GET  /api/appointments/device-token
+
+  Headers:
+    Authorization: Bearer <your-jwt-token>
+
+  Success: 200 OK
+  Response body (JSON) — array of device token objects (same shape as POST response):
+    [
+      {
+        "id": 1,
+        "device_token": "fcm_token_string",
+        "device_id": "unique-device-uuid",
+        "platform": "android",
+        "account_role": "patient",
+        "user_type": "patient",
+        "is_active": true,
+        "last_seen": "2025-02-19T12:00:00.000Z",
+        "created_at": "2025-02-19T12:00:00.000Z",
+        "updated_at": "2025-02-19T12:00:00.000Z"
+      }
+    ]
+    (Empty array [] if user has no registered tokens.)
+
+  Error 401: same shape as in section 2 (Invalid token / Token expired / Missing header).
+
+--------------------------------------------------------------------------------
+4. SEND TEST NOTIFICATION
+--------------------------------------------------------------------------------
+
+  POST  /api/appointments/send-notification
+
+  Headers:
+    Authorization: Bearer <your-jwt-token>
+    Content-Type: application/json
+
+  Body (optional):
+    If the user has already registered a device token (via POST /device-token), no body is needed.
+    To send to a specific token instead of the stored one:
+    { "device_token": "fcm_token_here" }
+
+  Success: 200 OK
+  Response body (JSON):
+    {
+      "success": true,
+      "message": "Test notification sent.",
+      "messageId": "<fcm-message-id-from-firebase>",
+      "body": "nodejs backend notification is working this notification fire backend"
+    }
+
+  Error 400 (no FCM token or invalid FCM token):
+    { "error": "No FCM token available. Register a device token first via POST /api/appointments/device-token, or send device_token in the request body." }
+    { "error": "Invalid or expired device token. Re-register the device.", "detail": "..." }
+
+  Error 401: same shape as in section 2 (Invalid token / Token expired / Missing header).
+
+  The notification title is "Test Notification" and the body text is:
+  "nodejs backend notification is working this notification fire backend"
+
+--------------------------------------------------------------------------------
+5. START VIDEO CALL (FCM + SOCKET)
+--------------------------------------------------------------------------------
+
+  POST  /api/appointments/{appointment_id}/video/start
+
+  Starts a video call: sends FCM "incoming_call" notification (with appointment_id)
+  to the receiver and emits Socket.io "incoming_call" to the receiver's connected client.
+
+  Headers:
+    Authorization: Bearer <your-jwt-token>
+    Content-Type: application/json
+
+  Body (JSON):
+    caller_type        (required)  string   "patient" | "hakeem"
+    started_at        (optional)  string   ISO datetime (default: now)
+    caller_name       (optional)  string   Display name of caller
+    receiver_name     (optional)  string   Display name of receiver
+    receiver_user_id  (required)  string   User ID of the receiver (for FCM + socket)
+
+  Example body:
+    {
+      "caller_type": "patient",
+      "started_at": "2025-11-15T17:30:00Z",
+      "caller_name": "John Doe",
+      "receiver_name": "Hakeem Ahmad",
+      "receiver_user_id": "42"
+    }
+
+  Success: 200 OK — same shape as Django:
+    {
+      "appointment_id": 67,
+      "call_uuid": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+      "video_start_time": "2025-11-15T17:30:00Z",
+      "started_at": "2025-11-15T17:30:00Z",
+      "caller_name": "John Doe",
+      "receiver_name": "Hakeem Ahmad",
+      "caller_type": "patient",
+      "call_status": "ringing",
+      "message": "Call started successfully. Notification sent to receiver.",
+      "is_retry": false,
+      "notification": {
+        "message": "incoming_call notification sent successfully",
+        "notification_type": "incoming_call",
+        "target": "receiver",
+        "appointment_id": "67",
+        "sent_successfully": true,
+        "sent_count": 1,
+        "failed_count": 0,
+        "total_tokens": 1
+      }
+    }
+
+  call_status: "ringing" = notification sent to receiver; "calling" = no FCM tokens.
+
+  Errors: 400 (invalid caller_type or missing receiver_user_id), 401 (auth).
+
+  GET  /api/appointments/{appointment_id}/video/status
+  Returns current call status (ringing/calling, notification_sent). Auth required.
+
+--------------------------------------------------------------------------------
+6. SOCKET.IO — INCOMING CALL
+--------------------------------------------------------------------------------
+
+  Connect:  http://192.168.1.15:3001  (path: /socket.io)
+
+  Identify by user_id so the server can emit "incoming_call" to the receiver:
+    Option A — Query when connecting:  ?user_id=42
+    Option B — After connect, emit:  socket.emit('identify', { user_id: '42' })
+
+  Event received by receiver:  incoming_call
+    Payload: {
+      appointment_id, call_uuid, caller_type, caller_name, receiver_name,
+      started_at, call_status
+    }
+
+  FCM data payload (for background/foreground) includes:
+    type: "incoming_call", notification_type: "incoming_call", appointment_id,
+    call_uuid, caller_type, caller_name, receiver_name, started_at
+
+--------------------------------------------------------------------------------
+7. HOW TO TEST (CURL / POSTMAN)
+--------------------------------------------------------------------------------
+
+  Step 1 — Get your app JWT
+    - Log in from your Flutter/app, then copy the JWT you send to your API
+      (e.g. the one you use for Django). Use that same token here.
+
+  Step 2 — Register a device token
+    curl -X POST http://192.168.1.15:3001/api/appointments/device-token ^
+      -H "Authorization: Bearer YOUR_JWT_TOKEN" ^
+      -H "Content-Type: application/json" ^
+      -d "{\"device_token\":\"YOUR_FCM_DEVICE_TOKEN\",\"device_id\":\"test-device-1\",\"platform\":\"android\",\"account_role\":\"patient\"}"
+
+    (On Linux/Mac use \ instead of ^ and backslash line continuation.)
+
+  Step 3 — List device tokens
+    curl -X GET http://192.168.1.15:3001/api/appointments/device-token ^
+      -H "Authorization: Bearer YOUR_JWT_TOKEN"
+
+  Step 4 — Send test notification
+    curl -X POST http://192.168.1.15:3001/api/appointments/send-notification ^
+      -H "Authorization: Bearer YOUR_JWT_TOKEN" ^
+      -H "Content-Type: application/json"
+
+  Replace:
+    YOUR_JWT_TOKEN         — same JWT you use for your app (e.g. Django auth)
+    YOUR_FCM_DEVICE_TOKEN  — from Firebase Cloud Messaging on the device
+
+--------------------------------------------------------------------------------
+8. FRONTEND INTEGRATION CHECKLIST
+--------------------------------------------------------------------------------
+
+  [ ] Use the SAME JWT you use for your main API (e.g. Django). Do not send
+      a Firebase ID token to this Node backend.
+
+  [ ] On app start / after login:
+        - Keep/store your app JWT as you already do.
+        - Get FCM device token (e.g. getToken() from Firebase Messaging).
+        - Call POST /api/appointments/device-token with:
+            Authorization: Bearer <your-app-jwt>
+            Body: device_token (required), device_id, platform, account_role.
+
+  [ ] For every request to this Node backend:
+        - Set header: Authorization: Bearer <your-app-jwt>.
+        - Handle 401 (token expired or invalid — re-login and retry).
+
+  [ ] To test notifications:
+        - Call POST /api/appointments/send-notification with the same
+          Authorization header. Ensure the app can receive FCM messages.
+
+  [ ] Base URL: http://192.168.1.15:3001 (or your deployed Node server URL).
+
+--------------------------------------------------------------------------------
+9. ENVIRONMENT (BACKEND)
+--------------------------------------------------------------------------------
+
+  Copy .env.example to .env and set at least:
+
+    HOST=192.168.1.15
+    PORT=3001
+    CORS_ORIGINS=*
+
+    # Same secret your app uses to sign JWTs (e.g. Django SECRET_KEY or JWT key)
+    JWT_SECRET=your-secret-key-same-as-django-or-app
+
+    NODE_DB_NAME=ehikmat_node_db
+    NODE_DB_USER=postgres
+    NODE_DB_PASSWORD=...
+    NODE_DB_HOST=127.0.0.1
+    NODE_DB_PORT=5432
+
+  Important: JWT_SECRET (or SECRET_KEY) must match the key used to sign the JWT
+  on your auth server (e.g. Django). Otherwise tokens will be rejected as invalid.
+
+  Ensure PostgreSQL is running and the database exists:
+    CREATE DATABASE ehikmat_node_db;
+
+  The server creates the device_tokens table automatically on startup.
+
+--------------------------------------------------------------------------------
+10. FRONTEND: HOW TO HANDLE RESPONSES
+--------------------------------------------------------------------------------
+
+  - Always check HTTP status code first (e.g. response.status or response.statusCode).
+  - Parse JSON: response.json() or JSON.parse(response.body).
+
+  Status codes:
+    200  — Success. Body is the response object/array described above.
+    400  — Bad request. Body has { "error": "..." } and optionally "detail".
+    401  — Unauthorized (missing/invalid/expired JWT). Body: { "error": "...", "detail": "..." }.
+    500  — Server error. Body: { "error": "..." }.
+
+  Flutter/Dart example (after HTTP call):
+    if (response.statusCode == 200) {
+      final data = jsonDecode(response.body);
+      // data is Map or List depending on endpoint
+    } else {
+      final err = jsonDecode(response.body);
+      final message = err['error'] ?? 'Request failed';
+      // show message, on 401 trigger re-login
+    }
+
+  JavaScript/TypeScript example:
+    const data = await response.json();
+    if (!response.ok) {
+      const msg = data.error || 'Request failed';
+      if (response.status === 401) { /* re-login */ }
+      throw new Error(msg);
+    }
+    return data;
+
+================================================================================
+  END OF DOCUMENT
+================================================================================

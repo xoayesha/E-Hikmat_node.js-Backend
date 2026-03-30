@@ -1,0 +1,554 @@
+{
+  "clientName": "Thunder Client",
+  "collectionName": "eHikmat Appointment Notifications API",
+  "collectionId": "ehikmat-notifications",
+  "dateExported": "2025-11-05",
+  "version": "1.0",
+  "folders": [
+    {
+      "id": "auth",
+      "name": "1. Authentication",
+      "requests": []
+    },
+    {
+      "id": "device-token",
+      "name": "2. Device Token Registration",
+      "requests": []
+    },
+    {
+      "id": "appointments",
+      "name": "3. Appointment Management",
+      "requests": []
+    },
+    {
+      "id": "manual-notifications",
+      "name": "4. Manual Notifications (Single)",
+      "requests": []
+    },
+    {
+      "id": "bulk-notifications",
+      "name": "5. Bulk Notifications (Admin)",
+      "requests": []
+    }
+  ],
+  "requests": [
+    {
+      "id": "1",
+      "folderId": "auth",
+      "name": "Login - Get Token",
+      "url": "{{base_url}}/api/auth/login/",
+      "method": "POST",
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        }
+      ],
+      "body": {
+        "type": "json",
+        "raw": "{\n  \"phone\": \"+923001234567\",\n  \"password\": \"your_password\"\n}"
+      },
+      "tests": [],
+      "note": "Login to get authentication token. Save the token for other requests."
+    },
+    {
+      "id": "2",
+      "folderId": "device-token",
+      "name": "Register Device Token",
+      "url": "{{base_url}}/api/appointments/device-token/",
+      "method": "POST",
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "name": "Authorization",
+          "value": "Bearer {{auth_token}}"
+        }
+      ],
+      "body": {
+        "type": "json",
+        "raw": "{\n  \"device_token\": \"your_fcm_token_here_from_firebase\",\n  \"platform\": \"android\"\n}"
+      },
+      "note": "Register FCM token to receive notifications. Platform: android, ios, or web"
+    },
+    {
+      "id": "3",
+      "folderId": "appointments",
+      "name": "Book Appointment (Online)",
+      "url": "{{base_url}}/api/appointments/book/",
+      "method": "POST",
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "name": "Authorization",
+          "value": "Bearer {{auth_token}}"
+        }
+      ],
+      "body": {
+        "type": "json",
+        "raw": "{\n  \"slot_id\": 1,\n  \"mode\": \"online\",\n  \"payment_method\": \"online\",\n  \"notes\": \"Test booking for notification\"\n}"
+      },
+      "note": "Book online appointment - Triggers 'Pending Payment' notification"
+    },
+    {
+      "id": "4",
+      "folderId": "appointments",
+      "name": "Book Appointment (Cash at Clinic)",
+      "url": "{{base_url}}/api/appointments/book/",
+      "method": "POST",
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "name": "Authorization",
+          "value": "Bearer {{auth_token}}"
+        }
+      ],
+      "body": {
+        "type": "json",
+        "raw": "{\n  \"slot_id\": 1,\n  \"mode\": \"physical\",\n  \"payment_method\": \"cash\",\n  \"notes\": \"Cash payment at clinic\"\n}"
+      },
+      "note": "Book cash appointment - Triggers 'Payment Confirmed' notification"
+    },
+    {
+      "id": "5",
+      "folderId": "appointments",
+      "name": "Confirm Payment",
+      "url": "{{base_url}}/api/appointments/{{appointment_id}}/pay/confirm/",
+      "method": "POST",
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "name": "Authorization",
+          "value": "Bearer {{auth_token}}"
+        }
+      ],
+      "body": {
+        "type": "json",
+        "raw": "{\n  \"provider\": \"stripe\",\n  \"provider_ref\": \"ch_test_123456789\",\n  \"success\": true\n}"
+      },
+      "note": "Confirm online payment - Triggers 'Payment Confirmed' notification"
+    },
+    {
+      "id": "6",
+      "folderId": "appointments",
+      "name": "Complete Appointment (Hakeem)",
+      "url": "{{base_url}}/api/appointments/{{appointment_id}}/complete/",
+      "method": "POST",
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "name": "Authorization",
+          "value": "Bearer {{hakeem_token}}"
+        }
+      ],
+      "body": {
+        "type": "json",
+        "raw": "{\n  \"payment_received\": true\n}"
+      },
+      "note": "Mark appointment complete - Triggers 'Appointment Completed' notification to both parties"
+    },
+    {
+      "id": "7",
+      "folderId": "appointments",
+      "name": "Cancel Appointment",
+      "url": "{{base_url}}/api/appointments/{{appointment_id}}/cancel/",
+      "method": "POST",
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "name": "Authorization",
+          "value": "Bearer {{auth_token}}"
+        }
+      ],
+      "body": {
+        "type": "json",
+        "raw": "{\n  \"reason\": \"Cannot make it\"\n}"
+      },
+      "note": "Cancel appointment - Triggers 'Appointment Cancelled' notification to other party"
+    },
+    {
+      "id": "8",
+      "folderId": "manual-notifications",
+      "name": "Send Pending Payment Notification",
+      "url": "{{base_url}}/api/appointments/{{appointment_id}}/send-notification/",
+      "method": "POST",
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "name": "Authorization",
+          "value": "Bearer {{auth_token}}"
+        }
+      ],
+      "body": {
+        "type": "json",
+        "raw": "{\n  \"notification_type\": \"pending_payment\"\n}"
+      },
+      "note": "Manually send 'Payment Pending' notification to patient"
+    },
+    {
+      "id": "9",
+      "folderId": "manual-notifications",
+      "name": "Send Payment Confirmed Notification",
+      "url": "{{base_url}}/api/appointments/{{appointment_id}}/send-notification/",
+      "method": "POST",
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "name": "Authorization",
+          "value": "Bearer {{auth_token}}"
+        }
+      ],
+      "body": {
+        "type": "json",
+        "raw": "{\n  \"notification_type\": \"payment_confirmed\"\n}"
+      },
+      "note": "Manually send 'Payment Confirmed' notification to patient"
+    },
+    {
+      "id": "10",
+      "folderId": "manual-notifications",
+      "name": "Send Appointment Reminder (Both)",
+      "url": "{{base_url}}/api/appointments/{{appointment_id}}/send-notification/",
+      "method": "POST",
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "name": "Authorization",
+          "value": "Bearer {{auth_token}}"
+        }
+      ],
+      "body": {
+        "type": "json",
+        "raw": "{\n  \"notification_type\": \"appointment_reminder\",\n  \"target\": \"both\"\n}"
+      },
+      "note": "Send reminder to both patient and hakeem"
+    },
+    {
+      "id": "11",
+      "folderId": "manual-notifications",
+      "name": "Send Appointment Reminder (Patient Only)",
+      "url": "{{base_url}}/api/appointments/{{appointment_id}}/send-notification/",
+      "method": "POST",
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "name": "Authorization",
+          "value": "Bearer {{auth_token}}"
+        }
+      ],
+      "body": {
+        "type": "json",
+        "raw": "{\n  \"notification_type\": \"appointment_reminder\",\n  \"target\": \"patient\"\n}"
+      },
+      "note": "Send reminder to patient only"
+    },
+    {
+      "id": "12",
+      "folderId": "manual-notifications",
+      "name": "Send Appointment Reminder (Hakeem Only)",
+      "url": "{{base_url}}/api/appointments/{{appointment_id}}/send-notification/",
+      "method": "POST",
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "name": "Authorization",
+          "value": "Bearer {{auth_token}}"
+        }
+      ],
+      "body": {
+        "type": "json",
+        "raw": "{\n  \"notification_type\": \"appointment_reminder\",\n  \"target\": \"hakeem\"\n}"
+      },
+      "note": "Send reminder to hakeem only"
+    },
+    {
+      "id": "13",
+      "folderId": "manual-notifications",
+      "name": "Send Incoming Call Notification",
+      "url": "{{base_url}}/api/appointments/{{appointment_id}}/send-notification/",
+      "method": "POST",
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "name": "Authorization",
+          "value": "Bearer {{auth_token}}"
+        }
+      ],
+      "body": {
+        "type": "json",
+        "raw": "{\n  \"notification_type\": \"incoming_call\",\n  \"caller_type\": \"patient\"\n}"
+      },
+      "note": "Send incoming call notification. caller_type: 'patient' or 'hakeem'"
+    },
+    {
+      "id": "14",
+      "folderId": "manual-notifications",
+      "name": "Send Appointment Completed Notification",
+      "url": "{{base_url}}/api/appointments/{{appointment_id}}/send-notification/",
+      "method": "POST",
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "name": "Authorization",
+          "value": "Bearer {{auth_token}}"
+        }
+      ],
+      "body": {
+        "type": "json",
+        "raw": "{\n  \"notification_type\": \"appointment_completed\",\n  \"target\": \"both\"\n}"
+      },
+      "note": "Send completion notification to both parties"
+    },
+    {
+      "id": "15",
+      "folderId": "manual-notifications",
+      "name": "Send Missed Appointment Notification",
+      "url": "{{base_url}}/api/appointments/{{appointment_id}}/send-notification/",
+      "method": "POST",
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "name": "Authorization",
+          "value": "Bearer {{auth_token}}"
+        }
+      ],
+      "body": {
+        "type": "json",
+        "raw": "{\n  \"notification_type\": \"missed_appointment\",\n  \"target\": \"both\"\n}"
+      },
+      "note": "Send missed appointment notification to both parties"
+    },
+    {
+      "id": "16",
+      "folderId": "manual-notifications",
+      "name": "Send Appointment Cancelled Notification",
+      "url": "{{base_url}}/api/appointments/{{appointment_id}}/send-notification/",
+      "method": "POST",
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "name": "Authorization",
+          "value": "Bearer {{auth_token}}"
+        }
+      ],
+      "body": {
+        "type": "json",
+        "raw": "{\n  \"notification_type\": \"appointment_cancelled\",\n  \"cancelled_by\": \"patient\"\n}"
+      },
+      "note": "Send cancellation notification. cancelled_by: 'patient' or 'hakeem'"
+    },
+    {
+      "id": "17",
+      "folderId": "bulk-notifications",
+      "name": "Bulk Send Appointment Reminders",
+      "url": "{{base_url}}/api/appointments/bulk-send-notification/",
+      "method": "POST",
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "name": "Authorization",
+          "value": "Bearer {{admin_token}}"
+        }
+      ],
+      "body": {
+        "type": "json",
+        "raw": "{\n  \"appointment_ids\": [1, 2, 3, 4, 5],\n  \"notification_type\": \"appointment_reminder\",\n  \"target\": \"both\"\n}"
+      },
+      "note": "ADMIN ONLY: Send notifications to multiple appointments at once"
+    },
+    {
+      "id": "18",
+      "folderId": "bulk-notifications",
+      "name": "Bulk Send Payment Pending",
+      "url": "{{base_url}}/api/appointments/bulk-send-notification/",
+      "method": "POST",
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "name": "Authorization",
+          "value": "Bearer {{admin_token}}"
+        }
+      ],
+      "body": {
+        "type": "json",
+        "raw": "{\n  \"appointment_ids\": [1, 2, 3],\n  \"notification_type\": \"pending_payment\"\n}"
+      },
+      "note": "ADMIN ONLY: Send pending payment notification to multiple appointments"
+    },
+    {
+      "id": "19",
+      "folderId": "bulk-notifications",
+      "name": "Bulk Send Missed Appointment",
+      "url": "{{base_url}}/api/appointments/bulk-send-notification/",
+      "method": "POST",
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "name": "Authorization",
+          "value": "Bearer {{admin_token}}"
+        }
+      ],
+      "body": {
+        "type": "json",
+        "raw": "{\n  \"appointment_ids\": [10, 11, 12],\n  \"notification_type\": \"missed_appointment\",\n  \"target\": \"both\"\n}"
+      },
+      "note": "ADMIN ONLY: Send missed appointment notification to multiple appointments"
+    },
+    {
+      "id": "20",
+      "folderId": "appointments",
+      "name": "Get My Appointments",
+      "url": "{{base_url}}/api/appointments/mine/",
+      "method": "GET",
+      "headers": [
+        {
+          "name": "Authorization",
+          "value": "Bearer {{auth_token}}"
+        }
+      ],
+      "note": "Get list of appointments to find appointment IDs for testing"
+    },
+    {
+      "id": "21",
+      "folderId": "appointments",
+      "name": "Get Notification Logs",
+      "url": "{{base_url}}/api/appointments/{{appointment_id}}/reminders/",
+      "method": "GET",
+      "headers": [
+        {
+          "name": "Authorization",
+          "value": "Bearer {{auth_token}}"
+        }
+      ],
+      "note": "View notification history for an appointment"
+    },
+    {
+      "id": "22",
+      "folderId": "manual-notifications",
+      "name": "Send Reminder (OLD ENDPOINT - FIXED)",
+      "url": "{{base_url}}/api/appointments/{{appointment_id}}/send-reminder/",
+      "method": "POST",
+      "headers": [
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "name": "Authorization",
+          "value": "Bearer {{auth_token}}"
+        }
+      ],
+      "body": {
+        "type": "json",
+        "raw": "{\n  \"reminder_type\": \"1_hour\",\n  \"target\": \"both\"\n}"
+      },
+      "note": "FIXED: Now appointment_id comes from URL. force_send defaults to true, so always sends immediately"
+    }
+  ],
+  "environments": [
+    {
+      "name": "Local Development",
+      "variables": [
+        {
+          "name": "base_url",
+          "value": "http://localhost:8000"
+        },
+        {
+          "name": "auth_token",
+          "value": "YOUR_AUTH_TOKEN_HERE"
+        },
+        {
+          "name": "admin_token",
+          "value": "YOUR_ADMIN_TOKEN_HERE"
+        },
+        {
+          "name": "hakeem_token",
+          "value": "YOUR_HAKEEM_TOKEN_HERE"
+        },
+        {
+          "name": "appointment_id",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "name": "Production",
+      "variables": [
+        {
+          "name": "base_url",
+          "value": "https://your-production-domain.com"
+        },
+        {
+          "name": "auth_token",
+          "value": "YOUR_AUTH_TOKEN_HERE"
+        },
+        {
+          "name": "admin_token",
+          "value": "YOUR_ADMIN_TOKEN_HERE"
+        },
+        {
+          "name": "hakeem_token",
+          "value": "YOUR_HAKEEM_TOKEN_HERE"
+        },
+        {
+          "name": "appointment_id",
+          "value": "1"
+        }
+      ]
+    }
+  ]
+}
+

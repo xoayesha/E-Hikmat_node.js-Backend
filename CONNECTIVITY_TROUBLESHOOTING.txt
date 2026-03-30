@@ -1,0 +1,98 @@
+================================================================================
+  CONNECTION TIMED OUT — Phone/Flutter cannot reach Node backend (192.168.1.15:3001)
+================================================================================
+
+If you see: "Connection timed out", "SocketException", "address = 192.168.1.15, port = 3001"
+follow these steps on the PC where the Node server runs.
+
+--------------------------------------------------------------------------------
+1. SERVER MUST BIND TO ALL INTERFACES (0.0.0.0)
+--------------------------------------------------------------------------------
+
+So the server accepts connections from the phone, not only from localhost.
+
+  In your .env file set:
+    HOST=192.168.1.15
+    PORT=3001
+
+  (Using 192.168.1.15 binds the server to that IP so the phone can reach it.
+   Alternatively HOST=0.0.0.0 binds to all interfaces. Do NOT use 127.0.0.1 — that
+   would make the server reachable only on the same PC.)
+
+  Restart the Node server after changing .env.
+
+--------------------------------------------------------------------------------
+2. WINDOWS FIREWALL — ALLOW PORT 3001
+--------------------------------------------------------------------------------
+
+Windows often blocks incoming connections. Allow TCP port 3001:
+
+  Option A — PowerShell (Run as Administrator):
+    New-NetFirewallRule -DisplayName "Node Backend 3001" -Direction Inbound -Protocol TCP -LocalPort 3001 -Action Allow
+
+  Option B — GUI:
+    1. Open "Windows Defender Firewall" → "Advanced settings"
+    2. Click "Inbound Rules" → "New Rule..."
+    3. Rule Type: Port → Next
+    4. TCP, Specific local ports: 3001 → Next
+    5. Allow the connection → Next
+    6. Apply to Domain, Private, Public (or at least Private) → Next
+    7. Name: "Node Backend 3001" → Finish
+
+  Then restart the Node server and try again from the phone.
+
+--------------------------------------------------------------------------------
+3. NODE SERVER MUST BE RUNNING
+--------------------------------------------------------------------------------
+
+On the PC (in the project folder):
+  npm start
+  or
+  node server.js
+
+You should see:
+  "Appointment call socket server listening on http://192.168.1.15:3001"
+  (or similar)
+
+--------------------------------------------------------------------------------
+4. SAME NETWORK (WIFI)
+--------------------------------------------------------------------------------
+
+  - Phone and PC must be on the same WiFi (same subnet).
+  - 192.168.1.15 must be your PC's IP on that WiFi.
+
+  On PC, check your IP:
+    Windows:  ipconfig   (look for "IPv4 Address" under your WiFi adapter, e.g. 192.168.1.15)
+    If your IP is different (e.g. 192.168.1.20), use that IP in the Flutter app and in step 2 (firewall is still port 3001).
+
+--------------------------------------------------------------------------------
+5. TEST FROM THE PC FIRST
+--------------------------------------------------------------------------------
+
+  On the same PC where Node runs, in a browser or PowerShell:
+
+    curl http://127.0.0.1:3001/health
+
+  You should get:  {"status":"ok",...}
+
+  Then test on the network interface the phone will use:
+
+    curl http://192.168.1.15:3001/health
+
+  If 127.0.0.1 works but 192.168.1.15 does not, the server is likely bound to
+  localhost only — set HOST=192.168.1.15 (or 0.0.0.0) and restart. If both work,
+  the problem is usually the firewall (step 2).
+
+--------------------------------------------------------------------------------
+6. QUICK CHECKLIST
+--------------------------------------------------------------------------------
+
+  [ ] .env has  HOST=192.168.1.15  and  PORT=3001
+  [ ] Node server is running (npm start)
+  [ ] Windows Firewall allows inbound TCP port 3001
+  [ ] Phone and PC on same WiFi
+  [ ] Flutter app uses base URL  http://192.168.1.15:3001
+
+================================================================================
+  END
+================================================================================
